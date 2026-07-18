@@ -80,3 +80,45 @@ conda activate env_humanoid_rl
 ```
 설정 후 Task 목록이 정상 출력됨을 확인한다.
 
+## Course Labs (G1 29DoF)
+
+실습은 **Baseline 학습 1회** + **play 옵션만 바꿔가며 A/B 비교**로 진행한다.
+기본 타겟 태스크는 `Unitree-G1-29dof-Velocity`이다 (`--task` 생략 가능).
+
+### Checkpoint 로딩
+
+`./unitree_rl_lab.sh -p`에서 `--checkpoint`를 생략하면
+`logs/rsl_rl/<experiment_name>/` 아래 **가장 최근 run**과 그 안의 **최신 `model_*.pt`**를 자동으로 찾는다.
+특정 ckpt를 쓰려면 `--checkpoint /path/to/model_XXXX.pt`를 지정한다.
+
+### 단계별 실행 명령
+
+| 단계 | 목적 | 명령 |
+|------|------|------|
+| **1. Baseline 학습** | 평지 전신 PPO 보행 ckpt 확보 | `./unitree_rl_lab.sh -t --task Unitree-G1-29dof-Velocity` |
+| **2a. 전신 제어 (대조군)** | 팔 흔들며 자연 보행 | `./unitree_rl_lab.sh -p --num_envs 1 --terrain flat` |
+| **2b. 실험1 Leg-Only** | 상체 고정 → 불균형/넘어짐 | `./unitree_rl_lab.sh -p --num_envs 1 --terrain flat --mask_upper_body` |
+| **3. 실험2 Push** | 중복 자유도로 균형 복원 | `./unitree_rl_lab.sh -p --num_envs 1 --terrain flat --push_robots` |
+| **4a. 실험3 경사** | 평지 정책의 지형 취약성 | `./unitree_rl_lab.sh -p --num_envs 1 --terrain slope` |
+| **4b. 실험3 험지** | 굴곡/노이즈에 고꾸라짐 | `./unitree_rl_lab.sh -p --num_envs 1 --terrain rough` |
+
+특정 ckpt를 지정할 때:
+
+```bash
+./unitree_rl_lab.sh -p --checkpoint /path/to/model_XXXX.pt --num_envs 1 --mask_upper_body
+```
+
+실습 시간 단축용 짧은 학습 예시:
+
+```bash
+./unitree_rl_lab.sh -t --task Unitree-G1-29dof-Velocity --max_iterations 2000
+```
+
+### play.py 실험 옵션
+
+| 옵션 | 역할 |
+|------|------|
+| `--mask_upper_body` | waist/arm/wrist action을 0으로 마스킹 (Leg-Only) |
+| `--push_robots` | 3–5초 주기로 torso push 외란 활성화 |
+| `--terrain` / `--terrain_type` | `flat` \| `slope` \| `rough` |
+
