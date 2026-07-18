@@ -3,11 +3,20 @@
 #
 # SPDX-License-Identifier: BSD-3-Clause
 
-"""Script to play a checkpoint if an RL agent from RSL-RL."""
+"""Play a trained RSL-RL policy with course experiment toggles.
+
+Supports A/B demos from a single baseline checkpoint:
+
+* ``--mask_upper_body``  : zero arm/waist actions (leg-only simulation)
+* ``--push_robots``      : enable periodic torso disturbance pushes
+* ``--terrain``          : evaluate on flat / slope / rough terrain
+"""
 
 """Launch Isaac Sim Simulator first."""
 
 import argparse
+import importlib
+import re
 from importlib.metadata import version
 
 from isaaclab.app import AppLauncher
@@ -16,20 +25,47 @@ from isaaclab.app import AppLauncher
 import cli_args  # isort: skip
 
 # add argparse arguments
-parser = argparse.ArgumentParser(description="Train an RL agent with RSL-RL.")
-parser.add_argument("--video", action="store_true", default=False, help="Record videos during training.")
+parser = argparse.ArgumentParser(description="Play an RL agent with RSL-RL (course experiment options).")
+parser.add_argument("--video", action="store_true", default=False, help="Record videos during play.")
 parser.add_argument("--video_length", type=int, default=200, help="Length of the recorded video (in steps).")
 parser.add_argument(
     "--disable_fabric", action="store_true", default=False, help="Disable fabric and use USD I/O operations."
 )
 parser.add_argument("--num_envs", type=int, default=None, help="Number of environments to simulate.")
-parser.add_argument("--task", type=str, default=None, help="Name of the task.")
+parser.add_argument(
+    "--task",
+    type=str,
+    default="Unitree-G1-29dof-Velocity",
+    help="Name of the task. Defaults to Unitree-G1-29dof-Velocity.",
+)
 parser.add_argument(
     "--use_pretrained_checkpoint",
     action="store_true",
     help="Use the pre-trained checkpoint from Nucleus.",
 )
 parser.add_argument("--real-time", action="store_true", default=False, help="Run in real-time, if possible.")
+# Course experiment options
+parser.add_argument(
+    "--mask_upper_body",
+    action="store_true",
+    default=False,
+    help="Zero upper-body (waist/arm/wrist) actions to simulate leg-only control.",
+)
+parser.add_argument(
+    "--push_robots",
+    action="store_true",
+    default=False,
+    help="Enable periodic push disturbances on the robot base/torso.",
+)
+parser.add_argument(
+    "--terrain",
+    "--terrain_type",
+    type=str,
+    default="flat",
+    choices=("flat", "slope", "rough"),
+    dest="terrain",
+    help="Play terrain preset: flat (default), slope, or rough.",
+)
 # append RSL-RL cli arguments
 cli_args.add_rsl_rl_args(parser)
 # append AppLauncher cli args
@@ -50,6 +86,7 @@ import os
 import time
 import torch
 
+import isaaclab.sim as sim_utils
 from rsl_rl.runners import OnPolicyRunner
 
 import isaaclab_tasks  # noqa: F401
@@ -63,6 +100,104 @@ from isaaclab_tasks.utils import get_checkpoint_path
 import unitree_rl_lab.tasks  # noqa: F401
 from unitree_rl_lab.utils.parser_cfg import parse_env_cfg
 
+# Upper-body joint name patterns for G1 29DoF (waist + arms + wrists)
+_UPPER_BODY_JOINT_PATTERNS = (
+    r"waist_.*",
+    r".*_shoulder_.*",
+    r".*_elbow_.*",
+    r".*_wrist_.*",
+)
+
+# Ground colors per terrain for visual distinction during demos
+_TERRAIN_VISUAL_MATERIALS = {
+    "slope": sim_utils.PreviewSurfaceCfg(
+        diffuse_color=(0.25, 0.45, 0.25),
+        roughness=0.6,
+        metallic=0.0,
+    ),
+    "rough": sim_utils.PreviewSurfaceCfg(
+        diffuse_color=(0.4, 0.28, 0.18),
+        roughness=0.8,
+        metallic=0.0,
+    ),
+}
+
+
+def _apply_terrain_preset(env_cfg, task_name: str, terrain: str) -> None:
+    """Override env_cfg.scene.terrain with slope or rough play preset."""
+    if terrain == "flat":
+        return
+    spec = gym.spec(task_name)
+    entry_point = spec.kwargs.get("play_env_cfg_entry_point")
+    if not entry_point:
+        print(f"[WARN] Task '{task_name}' has no play_env_cfg_entry_point; keeping default terrain.")
+        return
+    module_path = entry_point.split(":")[0]
+    try:
+        cfg_module = importlib.import_module(module_path)
+    except ModuleNotFoundError:
+        print(f"[WARN] Could not load config module {module_path}, keeping default terrain.")
+        return
+    presets = getattr(cfg_module, "PLAY_TERRAIN_PRESETS", None)
+    if presets is None or terrain not in presets or presets[terrain] is None:
+        print(f"[WARN] No play terrain preset '{terrain}' for task '{task_name}'.")
+        return
+    preset = presets[terrain]
+    env_cfg.scene.terrain.terrain_generator = preset
+    env_cfg.scene.terrain.max_init_terrain_level = preset.num_rows - 1
+    if terrain in _TERRAIN_VISUAL_MATERIALS:
+        env_cfg.scene.terrain.visual_material = _TERRAIN_VISUAL_MATERIALS[terrain]
+    print(f"[INFO] Using terrain preset: {terrain}")
+
+
+def _configure_push_robots(env_cfg, enable: bool) -> None:
+    """Enable or disable interval push events for play demos."""
+    if not hasattr(env_cfg, "events") or not hasattr(env_cfg.events, "push_robot"):
+        if enable:
+            print("[WARN] Env cfg has no push_robot event; --push_robots ignored.")
+        return
+    if enable:
+        # Stronger / more frequent pushes so redundancy recovery is easy to see in class
+        env_cfg.events.push_robot.interval_range_s = (3.0, 5.0)
+        env_cfg.events.push_robot.params["velocity_range"] = {"x": (-1.0, 1.0), "y": (-1.0, 1.0)}
+        print("[INFO] Push robots enabled (interval 3–5 s, |v| ≤ 1.0 m/s).")
+    else:
+        env_cfg.events.push_robot = None
+        print("[INFO] Push robots disabled.")
+
+
+def _get_isaac_env(env):
+    """Unwrap gym / rsl-rl wrappers until the Isaac ManagerBased env is reached."""
+    base = env
+    while True:
+        if hasattr(base, "action_manager"):
+            return base
+        if not hasattr(base, "unwrapped") or base.unwrapped is base:
+            break
+        base = base.unwrapped
+    raise RuntimeError("Could not find Isaac Lab env with action_manager.")
+
+
+def _resolve_upper_body_action_ids(env) -> list[int]:
+    """Return action-vector indices corresponding to upper-body joints."""
+    isaac_env = _get_isaac_env(env)
+    # Term name matches ActionsCfg field in velocity_env_cfg.ActionsCfg
+    action_term = isaac_env.action_manager.get_term("JointPositionAction")
+    joint_names = list(action_term._joint_names)
+    compiled = [re.compile(p) for p in _UPPER_BODY_JOINT_PATTERNS]
+    ids = [i for i, name in enumerate(joint_names) if any(p.fullmatch(name) for p in compiled)]
+    matched = [joint_names[i] for i in ids]
+    print(f"[INFO] Masking {len(ids)} upper-body joints: {matched}")
+    return ids
+
+
+def _mask_upper_body_actions(actions: torch.Tensor, upper_body_ids: list[int]) -> torch.Tensor:
+    """Zero upper-body actions (holds default pose when use_default_offset=True)."""
+    if upper_body_ids:
+        actions = actions.clone()
+        actions[:, upper_body_ids] = 0.0
+    return actions
+
 
 def main():
     """Play with RSL-RL agent."""
@@ -74,6 +209,9 @@ def main():
         use_fabric=not args_cli.disable_fabric,
         entry_point_key="play_env_cfg_entry_point",
     )
+    _apply_terrain_preset(env_cfg, args_cli.task, args_cli.terrain)
+    _configure_push_robots(env_cfg, args_cli.push_robots)
+
     agent_cfg: RslRlOnPolicyRunnerCfg = cli_args.parse_rsl_rl_cfg(args_cli.task, args_cli)
 
     # specify directory for logging experiments
@@ -101,13 +239,18 @@ def main():
 
     # wrap for video recording
     if args_cli.video:
+        tag = args_cli.terrain
+        if args_cli.mask_upper_body:
+            tag += "_leg_only"
+        if args_cli.push_robots:
+            tag += "_push"
         video_kwargs = {
-            "video_folder": os.path.join(log_dir, "videos", "play"),
+            "video_folder": os.path.join(log_dir, "videos", f"play_{tag}"),
             "step_trigger": lambda step: step == 0,
             "video_length": args_cli.video_length,
             "disable_logger": True,
         }
-        print("[INFO] Recording videos during training.")
+        print("[INFO] Recording videos during play.")
         print_dict(video_kwargs, nesting=4)
         env = gym.wrappers.RecordVideo(env, **video_kwargs)
 
@@ -151,6 +294,10 @@ def main():
     export_policy_as_jit(policy_nn, normalizer=normalizer, path=export_model_dir, filename="policy.pt")
     export_policy_as_onnx(policy_nn, normalizer=normalizer, path=export_model_dir, filename="policy.onnx")
 
+    upper_body_ids: list[int] = []
+    if args_cli.mask_upper_body:
+        upper_body_ids = _resolve_upper_body_action_ids(env)
+
     dt = env.unwrapped.step_dt
 
     # reset environment
@@ -165,6 +312,8 @@ def main():
         with torch.inference_mode():
             # agent stepping
             actions = policy(obs)
+            if upper_body_ids:
+                actions = _mask_upper_body_actions(actions, upper_body_ids)
             # env stepping
             obs, _, _, _ = env.step(actions)
         if args_cli.video:

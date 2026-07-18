@@ -80,23 +80,3 @@ conda activate env_humanoid_rl
 ```
 설정 후 Task 목록이 정상 출력됨을 확인한다.
 
-## Checkpoints
-
-학습/플레이 시 RSL-RL 체크포인트는 레포 루트 기준 아래 경로에 저장·로드됩니다.
-
-```text
-logs/rsl_rl/<experiment_name>/<YYYY-MM-DD_HH-MM-SS>/model_<iter>.pt
-```
-
-- `experiment_name`은 task 이름을 소문자로 바꾸고 `-`를 `_`로 치환한 값입니다.
-  - `Unitree-G1-29dof-Velocity` → `logs/rsl_rl/unitree_g1_29dof_velocity/`
-  - `Unitree-H1-Velocity` → `logs/rsl_rl/unitree_h1_velocity/`
-- `--checkpoint` / `--load_run`을 주지 않으면, 해당 experiment 디렉터리에서 **가장 최근 run**의 **가장 최근 `model_*.pt`**를 자동으로 불러옵니다.
-- 특정 체크포인트를 지정하려면 예:
-
-```bash
-python scripts/rsl_rl/play_terrain.py \
-  --task Unitree-G1-29dof-Velocity \
-  --terrain slope \
-  --checkpoint logs/rsl_rl/unitree_g1_29dof_velocity/2026-02-23_22-32-44/model_47500.pt
-```

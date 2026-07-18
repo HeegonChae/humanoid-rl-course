@@ -3,7 +3,12 @@
 #
 # SPDX-License-Identifier: BSD-3-Clause
 
-"""Script to train RL agent with RSL-RL."""
+"""Script to train RL agent with RSL-RL.
+
+Course baseline (Stage 1): train a whole-body velocity-tracking policy on flat terrain
+for ``Unitree-G1-29dof-Velocity``. Use ``play.py`` flags to run the three A/B demos
+from the resulting checkpoint without re-training.
+"""
 
 """Launch Isaac Sim Simulator first."""
 
@@ -37,7 +42,13 @@ parser.add_argument("--video", action="store_true", default=False, help="Record 
 parser.add_argument("--video_length", type=int, default=200, help="Length of the recorded video (in steps).")
 parser.add_argument("--video_interval", type=int, default=2000, help="Interval between video recordings (in steps).")
 parser.add_argument("--num_envs", type=int, default=None, help="Number of environments to simulate.")
-parser.add_argument("--task", type=str, default=None, choices=tasks, help="Name of the task.")
+parser.add_argument(
+    "--task",
+    type=str,
+    default="Unitree-G1-29dof-Velocity",
+    choices=tasks,
+    help="Name of the task. Defaults to Unitree-G1-29dof-Velocity (course baseline).",
+)
 parser.add_argument("--seed", type=int, default=None, help="Seed used for the environment")
 parser.add_argument("--max_iterations", type=int, default=None, help="RL Policy training iterations.")
 parser.add_argument(
