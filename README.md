@@ -1,150 +1,102 @@
-# Unitree RL Lab
+# Humanoid RL Course
 
 [![IsaacSim](https://img.shields.io/badge/IsaacSim-5.1.0-silver.svg)](https://docs.omniverse.nvidia.com/isaacsim/latest/overview.html)
-[![Isaac Lab](https://img.shields.io/badge/IsaacLab-2.3.0-silver)](https://isaac-sim.github.io/IsaacLab)
+[![Isaac Lab](https://img.shields.io/badge/IsaacLab-2.3.2-silver)](https://isaac-sim.github.io/IsaacLab)
 [![License](https://img.shields.io/badge/license-Apache2.0-yellow.svg)](https://opensource.org/license/apache-2-0)
-[![Discord](https://img.shields.io/badge/-Discord-5865F2?style=flat&logo=Discord&logoColor=white)](https://discord.gg/ZwcVwxv5rq)
 
 
 ## Overview
+**NVIDIA Isaac Sim과 강화학습을 활용한 휴머노이드 보행 제어** 강의의 실습 코드 레포입니다.
 
-This project provides a set of reinforcement learning environments for Unitree robots, built on top of [IsaacLab](https://github.com/isaac-sim/IsaacLab).
-
-Currently supports Unitree **Go2**, **H1** and **G1-29dof** robots.
-
-<div align="center">
-
-| <div align="center"> Isaac Lab </div> | <div align="center">  Mujoco </div> |  <div align="center"> Physical </div> |
-|--- | --- | --- |
-| [<img src="https://oss-global-cdn.unitree.com/static/d879adac250648c587d3681e90658b49_480x397.gif" width="240px">](g1_sim.gif) | [<img src="https://oss-global-cdn.unitree.com/static/3c88e045ab124c3ab9c761a99cb5e71f_480x397.gif" width="240px">](g1_mujoco.gif) | [<img src="https://oss-global-cdn.unitree.com/static/6c17c6cf52ec4e26bbfab1fbf591adb2_480x270.gif" width="240px">](g1_real.gif) |
-
-</div>
 
 ## Installation
+### 1. Isaac Sim 설치
 
-- Install Isaac Lab by following the [installation guide](https://isaac-sim.github.io/IsaacLab/main/source/setup/installation/index.html).
-- Install the Unitree RL IsaacLab standalone environments.
-
-  - Clone or copy this repository separately from the Isaac Lab installation (i.e. outside the `IsaacLab` directory):
-
-    ```bash
-    git clone https://github.com/unitreerobotics/unitree_rl_lab.git
-    ```
-  - Use a python interpreter that has Isaac Lab installed, install the library in editable mode using:
-
-    ```bash
-    conda activate env_isaaclab
-    ./unitree_rl_lab.sh -i
-    # restart your shell to activate the environment changes.
-    ```
-- Download unitree robot description files
-
-  *Method 1: Using USD Files*
-  - Download unitree usd files from [unitree_model](https://huggingface.co/datasets/unitreerobotics/unitree_model/tree/main), keeping folder structure
-    ```bash
-    git clone https://huggingface.co/datasets/unitreerobotics/unitree_model
-    ```
-  - Config `UNITREE_MODEL_DIR` in `source/unitree_rl_lab/unitree_rl_lab/assets/robots/unitree.py`.
-
-    ```bash
-    UNITREE_MODEL_DIR = "</home/user/projects/unitree_usd>"
-    ```
-
-  *Method 2: Using URDF Files [Recommended]* Only for Isaacsim >= 5.0
-  -  Download unitree robot urdf files from [unitree_ros](https://github.com/unitreerobotics/unitree_ros)
-      ```
-      git clone https://github.com/unitreerobotics/unitree_ros.git
-      ```
-  - Config `UNITREE_ROS_DIR` in `source/unitree_rl_lab/unitree_rl_lab/assets/robots/unitree.py`.
-    ```bash
-    UNITREE_ROS_DIR = "</home/user/projects/unitree_ros/unitree_ros>"
-    ```
-  - [Optional]: change *robot_cfg.spawn* if you want to use urdf files
-
-
-
-- Verify that the environments are correctly installed by:
-
-  - Listing the available tasks:
-
-    ```bash
-    ./unitree_rl_lab.sh -l # This is a faster version than isaaclab
-    ```
-  - Running a task:
-
-    ```bash
-    ./unitree_rl_lab.sh -t --task Unitree-G1-29dof-Velocity # support for autocomplete task-name
-    # same as
-    python scripts/rsl_rl/train.py --headless --task Unitree-G1-29dof-Velocity
-    ```
-  - Inference with a trained agent:
-
-    ```bash
-    ./unitree_rl_lab.sh -p --task Unitree-G1-29dof-Velocity # support for autocomplete task-name
-    # same as
-    python scripts/rsl_rl/play.py --task Unitree-G1-29dof-Velocity
-    ```
-
-## Deploy
-
-After the model training is completed, we need to perform sim2sim on the trained strategy in Mujoco to test the performance of the model.
-Then deploy sim2real.
-
-### Setup
-
+아래 명령어를 차례대로 실행한다.
 ```bash
-# Install dependencies
-sudo apt install -y libyaml-cpp-dev libboost-all-dev libeigen3-dev libspdlog-dev libfmt-dev
-# Install unitree_sdk2
-git clone git@github.com:unitreerobotics/unitree_sdk2.git
-cd unitree_sdk2
-mkdir build && cd build
-cmake .. -DBUILD_EXAMPLES=OFF # Install on the /usr/local directory
-sudo make install
-# Compile the robot_controller
-cd unitree_rl_lab/deploy/robots/g1_29dof # or other robots
-mkdir build && cd build
-cmake .. && make
+# Conda 가상환경 생성
+conda create -n env_humanoid_rl python=3.11
+conda activate env_humanoid_rl
+
+# Pip 최신화
+pip install --upgrade pip
+
+# Pip를 이용해 Isaac Sim 설치
+pip install "isaacsim[all,extscache]==5.1.0" --extra-index-url https://pypi.nvidia.com
+
+# CUDA-enabled PyTorch 설치 (Linux x86_64)
+pip install -U torch==2.7.0 torchvision==0.22.0 --index-url https://download.pytorch.org/whl/cu128
+
+# 정상적으로 설치되었는지 확인
+isaacsim
+```
+정상적으로 설치되었다면 Isaac Sim 시뮬레이터가 켜진다. 터미널에서 `Ctrl+C`를 누르거나 X버튼을 눌러 종료한다.
+
+Isaac Sim을 처음 구동할 경우 의존 extension들을 받아오느라 10분 남짓 시간이 걸릴 수 있다. 한번 extension들을 받아오고 나면 이후 구동은 오래 걸리지 않는다.
+
+첫 구동에선 아래와 같은 NVIDIA Omniverse License 동의 질문이 나오며 `Yes`를 쳐주면 된다.
+
+> By installing or using Isaac Sim, I agree to the terms of NVIDIA OMNIVERSE LICENSE AGREEMENT (EULA) in https://docs.isaacsim.omniverse.nvidia.com/latest/common/NVIDIA_Omniverse_License_Agreement.html
+> 
+> Do you accept the EULA? (Yes/No): Yes
+
+### 2. Isaac Lab 설치
+
+아래 명령어를 차례대로 실행한다.
+```bash
+# 설치를 원하는 경로로 이동
+cd path-to-isaaclab
+
+# Isaac Lab 레포를 clone
+git clone git@github.com:isaac-sim/IsaacLab.git --branch main
+cd IsaacLab
+
+# Dependencies 설치
+sudo apt install cmake build-essential
+
+# Extensions 설치 (rl_games, rsl_rl, sb3, skrl, robomimic 포함)
+./isaaclab.sh --install # or "./isaaclab.sh -i"
+
+# 정상적으로 설치되었는지 확인
+./isaaclab.sh -p scripts/tutorials/00_sim/create_empty.py
 ```
 
-### Sim2Sim
+이슈가 있을 경우 공식 [installation guide](https://isaac-sim.github.io/IsaacLab/main/source/setup/installation/index.html)를 참고한다.
 
-Installing the [unitree_mujoco](https://github.com/unitreerobotics/unitree_mujoco?tab=readme-ov-file#installation).
-
-- Set the `robot` at `/simulate/config.yaml` to g1
-- Set `domain_id` to 0
-- Set `enable_elastic_hand` to 1
-- Set `use_joystck` to 1.
-
+### 3. Humanoid RL Course 설치
+아래 명령어를 차례대로 실행한다.
 ```bash
-# start simulation
-cd unitree_mujoco/simulate/build
-./unitree_mujoco
-# ./unitree_mujoco -i 0 -n eth0 -r g1 -s scene_29dof.xml # alternative
+# 본 실습 레포의 경로로 이동
+cd humanoid-rl-course
+
+# 가상환경 설정
+conda activate env_humanoid_rl
+./unitree_rl_lab.sh -i
+
+# Shell을 재시작하여 설정을 완료
+
+# 정상적으로 설치되었는지 확인
+./unitree_rl_lab.sh -l
+```
+설정 후 Task 목록이 정상 출력됨을 확인한다.
+
+## Checkpoints
+
+학습/플레이 시 RSL-RL 체크포인트는 레포 루트 기준 아래 경로에 저장·로드됩니다.
+
+```text
+logs/rsl_rl/<experiment_name>/<YYYY-MM-DD_HH-MM-SS>/model_<iter>.pt
 ```
 
-```bash
-cd unitree_rl_lab/deploy/robots/g1_29dof/build
-./g1_ctrl
-# 1. press [L2 + Up] to set the robot to stand up
-# 2. Click the mujoco window, and then press 8 to make the robot feet touch the ground.
-# 3. Press [R1 + X] to run the policy.
-# 4. Click the mujoco window, and then press 9 to disable the elastic band.
-```
-
-### Sim2Real
-
-You can use this program to control the robot directly, but make sure the on-borad control program has been closed.
+- `experiment_name`은 task 이름을 소문자로 바꾸고 `-`를 `_`로 치환한 값입니다.
+  - `Unitree-G1-29dof-Velocity` → `logs/rsl_rl/unitree_g1_29dof_velocity/`
+  - `Unitree-H1-Velocity` → `logs/rsl_rl/unitree_h1_velocity/`
+- `--checkpoint` / `--load_run`을 주지 않으면, 해당 experiment 디렉터리에서 **가장 최근 run**의 **가장 최근 `model_*.pt`**를 자동으로 불러옵니다.
+- 특정 체크포인트를 지정하려면 예:
 
 ```bash
-./g1_ctrl --network eth0 # eth0 is the network interface name.
+python scripts/rsl_rl/play_terrain.py \
+  --task Unitree-G1-29dof-Velocity \
+  --terrain slope \
+  --checkpoint logs/rsl_rl/unitree_g1_29dof_velocity/2026-02-23_22-32-44/model_47500.pt
 ```
-
-## Acknowledgements
-
-This repository is built upon the support and contributions of the following open-source projects. Special thanks to:
-
-- [IsaacLab](https://github.com/isaac-sim/IsaacLab): The foundation for training and running codes.
-- [mujoco](https://github.com/google-deepmind/mujoco.git): Providing powerful simulation functionalities.
-- [robot_lab](https://github.com/fan-ziqi/robot_lab): Referenced for project structure and parts of the implementation.
-- [whole_body_tracking](https://github.com/HybridRobotics/whole_body_tracking): Versatile humanoid control framework for motion tracking.

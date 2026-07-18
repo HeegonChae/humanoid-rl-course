@@ -36,6 +36,56 @@ COBBLESTONE_ROAD_CFG = terrain_gen.TerrainGeneratorCfg(
     },
 )
 
+# Play-only terrain presets: slope and rough for inference with same checkpoint
+SLOPE_PLAY_TERRAIN_CFG = terrain_gen.TerrainGeneratorCfg(
+    size=(8.0, 8.0),
+    border_width=20.0,
+    num_rows=2,
+    num_cols=10,
+    horizontal_scale=0.1,
+    vertical_scale=0.005,
+    slope_threshold=0.75,
+    difficulty_range=(0.0, 1.0),
+    use_cache=False,
+    curriculum=False,
+    sub_terrains={
+        "slope": terrain_gen.HfPyramidSlopedTerrainCfg(
+            proportion=1.0,
+            slope_range=(0.0, 0.35),
+            platform_width=2.0,
+            border_width=0.25,
+        ),
+    },
+)
+
+ROUGH_PLAY_TERRAIN_CFG = terrain_gen.TerrainGeneratorCfg(
+    size=(8.0, 8.0),
+    border_width=20.0,
+    num_rows=2,
+    num_cols=10,
+    horizontal_scale=0.1,
+    vertical_scale=0.005,
+    slope_threshold=0.75,
+    difficulty_range=(0.0, 1.0),
+    use_cache=False,
+    curriculum=False,
+    sub_terrains={
+        "rough": terrain_gen.HfRandomUniformTerrainCfg(
+            proportion=1.0,
+            noise_range=(0.02, 0.06),
+            noise_step=0.01,
+            border_width=0.25,
+        ),
+    },
+)
+
+# Presets for play_terrain.py: "flat" = default play cfg, "slope" / "rough" = override terrain
+PLAY_TERRAIN_PRESETS = {
+    "flat": None,
+    "slope": SLOPE_PLAY_TERRAIN_CFG,
+    "rough": ROUGH_PLAY_TERRAIN_CFG,
+}
+
 
 @configclass
 class RobotSceneCfg(InteractiveSceneCfg):

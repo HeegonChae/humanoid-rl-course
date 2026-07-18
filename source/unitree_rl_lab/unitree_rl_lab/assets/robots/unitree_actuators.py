@@ -139,14 +139,6 @@ class UnitreeActuatorCfg_M107_24(UnitreeActuatorCfg):
 
 
 @configclass
-class UnitreeActuatorCfg_Go2HV(UnitreeActuatorCfg):
-    X1 = 13.5
-    X2 = 30
-    Y1 = 20.2
-    Y2 = 23.4
-
-
-@configclass
 class UnitreeActuatorCfg_N7520_14p3(UnitreeActuatorCfg):
     # Decimal point cannot be used as variable name, use `p` instead
     X1 = 22.63
