@@ -44,7 +44,7 @@ Isaac Sim을 처음 구동할 경우 의존 extension들을 받아오느라 10�
 
 아래 명령어를 차례대로 실행한다.
 ```bash
-# 설치를 원하는 경로로 이동
+# 설치를 원하는 경로로 이동 (본 레포 외부에 둘 것)
 cd path-to-isaaclab
 
 # Isaac Lab 레포를 clone
@@ -67,6 +67,7 @@ sudo apt install cmake build-essential
 아래 명령어를 차례대로 실행한다.
 ```bash
 # 본 실습 레포의 경로로 이동
+git clone https://github.com/taek-l/humanoid-rl-course.git
 cd humanoid-rl-course
 
 # 가상환경 설정
@@ -96,16 +97,16 @@ conda activate env_humanoid_rl
 | 단계 | 목적 | 명령 |
 |------|------|------|
 | **1. Baseline 학습** | 평지 전신 PPO 보행 ckpt 확보 | `./unitree_rl_lab.sh -t --task Unitree-G1-29dof-Velocity` |
-| **2a. 전신 제어 (대조군)** | 팔 흔들며 자연 보행 | `./unitree_rl_lab.sh -p --num_envs 1 --terrain flat` |
-| **2b. 실험1 Leg-Only** | 상체 고정 → 불균형/넘어짐 | `./unitree_rl_lab.sh -p --num_envs 1 --terrain flat --mask_upper_body` |
-| **3. 실험2 Push** | 중복 자유도로 균형 복원 | `./unitree_rl_lab.sh -p --num_envs 1 --terrain flat --push_robots` |
-| **4a. 실험3 경사** | 평지 정책의 지형 취약성 | `./unitree_rl_lab.sh -p --num_envs 1 --terrain slope` |
-| **4b. 실험3 험지** | 굴곡/노이즈에 고꾸라짐 | `./unitree_rl_lab.sh -p --num_envs 1 --terrain rough` |
+| **2a. 전신 제어 (대조군)** | 팔 흔들며 자연 보행 | `./unitree_rl_lab.sh -p --num_envs 10 --terrain flat` |
+| **2b. 실험1 Leg-Only** | 상체 고정 → 불균형/넘어짐 | `./unitree_rl_lab.sh -p --num_envs 10 --terrain flat --mask_upper_body` |
+| **3. 실험2 Push** | 중복 자유도로 균형 복원 | `./unitree_rl_lab.sh -p --num_envs 10 --terrain flat --push_robots` |
+| **4a. 실험3 경사** | 평지 정책의 지형 취약성 | `./unitree_rl_lab.sh -p --num_envs 10 --terrain slope` |
+| **4b. 실험3 험지** | 굴곡/노이즈에 고꾸라짐 | `./unitree_rl_lab.sh -p --num_envs 10 --terrain rough` |
 
 특정 ckpt를 지정할 때:
 
 ```bash
-./unitree_rl_lab.sh -p --checkpoint /path/to/model_XXXX.pt --num_envs 1 --mask_upper_body
+./unitree_rl_lab.sh -p --checkpoint /path/to/model_XXXX.pt --num_envs 100 --mask_upper_body
 ```
 
 실습 시간 단축용 짧은 학습 예시:
@@ -118,7 +119,8 @@ conda activate env_humanoid_rl
 
 | 옵션 | 역할 |
 |------|------|
+| `--num_envs N` | 동시에 띄울 로봇(환경) 개수. play 기본값은 **10**. 학습 때는 보통 수천 개를 병렬로 돌리지만, play에서는 관찰용으로 작게 둔다. |
 | `--mask_upper_body` | waist/arm/wrist action을 0으로 마스킹 (Leg-Only) |
-| `--push_robots` | 3–5초 주기로 torso push 외란 활성화 |
-| `--terrain` / `--terrain_type` | `flat` \| `slope` \| `rough` |
+| `--push_robots` | 2–3.5초 주기 torso push + **빨간 화살표**로 impulse 방향 시각화 (약 2초) |
+| `--terrain` / `--terrain_type` | `flat` \| `slope` \| `rough` (slope/rough는 필드 전체 + 난이도 혼합 타일) |
 

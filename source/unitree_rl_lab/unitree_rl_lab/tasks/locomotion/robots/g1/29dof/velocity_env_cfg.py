@@ -36,22 +36,35 @@ COBBLESTONE_ROAD_CFG = terrain_gen.TerrainGeneratorCfg(
     },
 )
 
-# Play-only terrain presets: slope and rough for inference with same checkpoint
+# Play-only terrain presets: fill the play field with varied slope / roughness.
+# Small border + many tiles so the whole visible ground is non-flat, with mixed difficulty.
 SLOPE_PLAY_TERRAIN_CFG = terrain_gen.TerrainGeneratorCfg(
-    size=(8.0, 8.0),
-    border_width=20.0,
-    num_rows=2,
-    num_cols=10,
+    size=(10.0, 10.0),
+    border_width=2.0,
+    num_rows=5,
+    num_cols=12,
     horizontal_scale=0.1,
     vertical_scale=0.005,
     slope_threshold=0.75,
     difficulty_range=(0.0, 1.0),
     use_cache=False,
-    curriculum=False,
+    curriculum=False,  # random difficulty per tile → mild vs steep patches
     sub_terrains={
-        "slope": terrain_gen.HfPyramidSlopedTerrainCfg(
-            proportion=1.0,
-            slope_range=(0.0, 0.35),
+        "slope_mild": terrain_gen.HfPyramidSlopedTerrainCfg(
+            proportion=0.35,
+            slope_range=(0.05, 0.22),
+            platform_width=2.5,
+            border_width=0.25,
+        ),
+        "slope_steep": terrain_gen.HfPyramidSlopedTerrainCfg(
+            proportion=0.35,
+            slope_range=(0.2, 0.5),
+            platform_width=2.0,
+            border_width=0.25,
+        ),
+        "slope_inv": terrain_gen.HfInvertedPyramidSlopedTerrainCfg(
+            proportion=0.3,
+            slope_range=(0.1, 0.45),
             platform_width=2.0,
             border_width=0.25,
         ),
@@ -59,22 +72,40 @@ SLOPE_PLAY_TERRAIN_CFG = terrain_gen.TerrainGeneratorCfg(
 )
 
 ROUGH_PLAY_TERRAIN_CFG = terrain_gen.TerrainGeneratorCfg(
-    size=(8.0, 8.0),
-    border_width=20.0,
-    num_rows=2,
-    num_cols=10,
+    size=(10.0, 10.0),
+    border_width=2.0,
+    num_rows=5,
+    num_cols=12,
     horizontal_scale=0.1,
     vertical_scale=0.005,
     slope_threshold=0.75,
     difficulty_range=(0.0, 1.0),
     use_cache=False,
-    curriculum=False,
+    curriculum=False,  # random difficulty per tile → mild vs bumpy patches
     sub_terrains={
-        "rough": terrain_gen.HfRandomUniformTerrainCfg(
-            proportion=1.0,
-            noise_range=(0.02, 0.06),
+        "rough_mild": terrain_gen.HfRandomUniformTerrainCfg(
+            proportion=0.35,
+            noise_range=(0.01, 0.04),
             noise_step=0.01,
             border_width=0.25,
+        ),
+        "rough_med": terrain_gen.HfRandomUniformTerrainCfg(
+            proportion=0.35,
+            noise_range=(0.03, 0.09),
+            noise_step=0.015,
+            border_width=0.25,
+        ),
+        "rough_heavy": terrain_gen.HfRandomUniformTerrainCfg(
+            proportion=0.2,
+            noise_range=(0.06, 0.14),
+            noise_step=0.02,
+            border_width=0.25,
+        ),
+        "boxes": terrain_gen.MeshRandomGridTerrainCfg(
+            proportion=0.1,
+            grid_width=0.45,
+            grid_height_range=(0.03, 0.12),
+            platform_width=2.0,
         ),
     },
 )
@@ -450,7 +481,19 @@ class RobotEnvCfg(ManagerBasedRLEnvCfg):
 class RobotPlayEnvCfg(RobotEnvCfg):
     def __post_init__(self):
         super().__post_init__()
-        self.scene.num_envs = 32
-        self.scene.terrain.terrain_generator.num_rows = 2
-        self.scene.terrain.terrain_generator.num_cols = 10
+        # Spread robots on a flat plane grid (avoids shared terrain-tile origins).
+        self.scene.num_envs = 10
+        self.scene.env_spacing = 6.0
+        self.scene.terrain.terrain_type = "plane"
+        self.scene.terrain.terrain_generator = None
+        # No curriculum during play demos.
+        self.curriculum.terrain_levels = None
+        self.curriculum.lin_vel_cmd_levels = None
+        # Full velocity command band + frequent resample for diverse motions.
         self.commands.base_velocity.ranges = self.commands.base_velocity.limit_ranges
+        self.commands.base_velocity.rel_standing_envs = 0.0
+        self.commands.base_velocity.resampling_time_range = (5.0, 8.0)
+        # Look at the pack center; origin_type=world keeps mouse orbit free.
+        self.viewer.eye = (14.0, 14.0, 9.0)
+        self.viewer.lookat = (0.0, 0.0, 0.5)
+        self.viewer.origin_type = "world"

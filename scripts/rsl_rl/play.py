@@ -15,6 +15,7 @@ Supports A/B demos from a single baseline checkpoint:
 """Launch Isaac Sim Simulator first."""
 
 import argparse
+import copy
 import importlib
 import re
 from importlib.metadata import version
@@ -55,7 +56,7 @@ parser.add_argument(
     "--push_robots",
     action="store_true",
     default=False,
-    help="Enable periodic push disturbances on the robot base/torso.",
+    help="Enable periodic push disturbances with red-arrow visualization.",
 )
 parser.add_argument(
     "--terrain",
@@ -98,6 +99,7 @@ from isaaclab_rl.rsl_rl import RslRlOnPolicyRunnerCfg, RslRlVecEnvWrapper, expor
 from isaaclab_tasks.utils import get_checkpoint_path
 
 import unitree_rl_lab.tasks  # noqa: F401
+from unitree_rl_lab.tasks.locomotion.mdp import events as mdp_events
 from unitree_rl_lab.utils.parser_cfg import parse_env_cfg
 
 # Upper-body joint name patterns for G1 29DoF (waist + arms + wrists)
@@ -142,12 +144,21 @@ def _apply_terrain_preset(env_cfg, task_name: str, terrain: str) -> None:
     if presets is None or terrain not in presets or presets[terrain] is None:
         print(f"[WARN] No play terrain preset '{terrain}' for task '{task_name}'.")
         return
-    preset = presets[terrain]
+    preset = copy.deepcopy(presets[terrain])
+    # Enough tiles for unique env columns; keep all difficulty rows for diversity.
+    n_envs = env_cfg.scene.num_envs
+    preset.num_cols = max(preset.num_cols, n_envs)
+    preset.num_rows = max(preset.num_rows, 4)
+    env_cfg.scene.terrain.terrain_type = "generator"
     env_cfg.scene.terrain.terrain_generator = preset
     env_cfg.scene.terrain.max_init_terrain_level = preset.num_rows - 1
     if terrain in _TERRAIN_VISUAL_MATERIALS:
         env_cfg.scene.terrain.visual_material = _TERRAIN_VISUAL_MATERIALS[terrain]
-    print(f"[INFO] Using terrain preset: {terrain}")
+    # Pull camera back so the varied field is visible; keep mouse orbit free.
+    env_cfg.viewer.eye = (22.0, 22.0, 14.0)
+    env_cfg.viewer.lookat = (0.0, 0.0, 0.0)
+    env_cfg.viewer.origin_type = "world"
+    print(f"[INFO] Using terrain preset: {terrain} ({preset.num_rows}x{preset.num_cols} tiles, mixed difficulty)")
 
 
 def _configure_push_robots(env_cfg, enable: bool) -> None:
@@ -158,9 +169,15 @@ def _configure_push_robots(env_cfg, enable: bool) -> None:
         return
     if enable:
         # Stronger / more frequent pushes so redundancy recovery is easy to see in class
-        env_cfg.events.push_robot.interval_range_s = (3.0, 5.0)
-        env_cfg.events.push_robot.params["velocity_range"] = {"x": (-1.0, 1.0), "y": (-1.0, 1.0)}
-        print("[INFO] Push robots enabled (interval 3–5 s, |v| ≤ 1.0 m/s).")
+        env_cfg.events.push_robot.func = mdp_events.push_by_setting_velocity_vis
+        env_cfg.events.push_robot.interval_range_s = (2.0, 3.5)
+        env_cfg.events.push_robot.params = {
+            # Near-fall but usually recoverable for the trained whole-body policy.
+            "velocity_range": {"x": (-1.5, 1.5), "y": (-1.5, 1.5)},
+            "vis_duration_s": 2.0,
+            "min_horizontal_speed": 1.2,
+        }
+        print("[INFO] Push robots enabled (interval 2–3.5 s, |v_xy| ≥ 1.2 m/s, red arrow ~2 s).")
     else:
         env_cfg.events.push_robot = None
         print("[INFO] Push robots disabled.")
@@ -236,6 +253,19 @@ def main():
     # convert to single-agent instance if required by the RL algorithm
     if isinstance(env.unwrapped, DirectMARLEnv):
         env = multi_agent_to_single_agent(env)
+
+    # Help locate robots in the Stage / viewport (not under /World/Robot).
+    try:
+        robot = env.unwrapped.scene["robot"]
+        origins = env.unwrapped.scene.env_origins.detach().cpu()
+        root = robot.data.root_pos_w[0].detach().cpu().tolist()
+        print(f"[INFO] num_envs={env.unwrapped.num_envs}, env_spacing≈"
+              f"{float((origins[1] - origins[0]).norm()):.1f} m (env0→env1)")
+        print(f"[INFO] Robot prims: /World/envs/env_*/Robot")
+        print(f"[INFO] Robot[0] root position (world): {[round(v, 3) for v in root]}")
+        print("[INFO] If Stage looks empty, expand World → envs → env_0, or rerun with --disable_fabric")
+    except Exception as exc:
+        print(f"[WARN] Could not read robot pose after env create: {exc}")
 
     # wrap for video recording
     if args_cli.video:
@@ -316,6 +346,9 @@ def main():
                 actions = _mask_upper_body_actions(actions, upper_body_ids)
             # env stepping
             obs, _, _, _ = env.step(actions)
+        # Keep push arrows following the robots for a few seconds after each impulse.
+        if args_cli.push_robots:
+            mdp_events.update_push_visuals(_get_isaac_env(env))
         if args_cli.video:
             timestep += 1
             # Exit the play loop after recording one video
