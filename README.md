@@ -48,7 +48,7 @@ Isaac Sim을 처음 구동할 경우 의존 extension들을 받아오느라 10�
 cd path-to-isaaclab
 
 # Isaac Lab 레포를 clone
-git clone git@github.com:isaac-sim/IsaacLab.git --branch main
+git clone https://github.com/isaac-sim/IsaacLab.git --branch main
 cd IsaacLab
 
 # Dependencies 설치
@@ -66,9 +66,11 @@ sudo apt install cmake build-essential
 ### 3. Humanoid RL Course 설치
 아래 명령어를 차례대로 실행한다.
 ```bash
-# 본 실습 레포의 경로로 이동
+# 본 실습 레포의 경로로 이동 (LFS로 USD·체크포인트 포함)
+git lfs install
 git clone https://github.com/taek-l/humanoid-rl-course.git
 cd humanoid-rl-course
+git lfs pull
 
 # 가상환경 설정
 conda activate env_humanoid_rl
@@ -98,7 +100,7 @@ conda activate env_humanoid_rl
 |------|------|------|
 | **1. Baseline 학습** | 평지 전신 PPO 보행 ckpt 확보 | `./unitree_rl_lab.sh -t --task Unitree-G1-29dof-Velocity` |
 | **2a. 전신 제어 (대조군)** | 팔 흔들며 자연 보행 | `./unitree_rl_lab.sh -p --num_envs 10 --terrain flat` |
-| **2b. 실험1 Leg-Only** | 상체 고정 → 불균형/넘어짐 | `./unitree_rl_lab.sh -p --num_envs 10 --terrain flat --mask_upper_body` |
+| **2b. 실험1 Leg-Only** | 상체 고정 → 불균형/넘어짐 | `./unitree_rl_lab.sh -p --num_envs 10 --terrain rough --mask_upper_body` |
 | **3. 실험2 Push** | 중복 자유도로 균형 복원 | `./unitree_rl_lab.sh -p --num_envs 10 --terrain flat --push_robots` |
 | **4a. 실험3 경사** | 평지 정책의 지형 취약성 | `./unitree_rl_lab.sh -p --num_envs 10 --terrain slope` |
 | **4b. 실험3 험지** | 굴곡/노이즈에 고꾸라짐 | `./unitree_rl_lab.sh -p --num_envs 10 --terrain rough` |

@@ -8,11 +8,11 @@
 **/*.dmp
 **/.thumbs
 
-# No USD files allowed in the repo
-**/*.usd
-**/*.usda
-**/*.usdc
-**/*.usdz
+# # No USD files allowed in the repo
+# **/*.usd
+# **/*.usda
+# **/*.usdc
+# **/*.usdz
 
 # Python
 .DS_Store
@@ -36,7 +36,7 @@ docker/.container.cfg
 
 # Outputs
 **/output/*
-**/outputs/*
+# **/outputs/*
 **/videos/*
 **/wandb/*
 **/.neptune/*
@@ -55,8 +55,9 @@ _build
 
 # RL-Games
 **/runs/*
-**/logs/*
+# **/logs/*
 **/recordings/*
+*tfevents*
 
 # Pre-Trained Checkpoints
 /.pretrained_checkpoints/
@@ -65,11 +66,13 @@ _build
 datasets
 
 # Deploy
-*.pt
+# *.pt
 *.obj
 *.mtl
 *.STL
+# Keep env configs under training logs for student reproducibility
 **/env.yaml
+!logs/**/params/env.yaml
 
 # Mimic
 *.npz
