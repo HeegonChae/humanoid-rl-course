@@ -48,7 +48,7 @@ Isaac Sim을 처음 구동할 경우 의존 extension들을 받아오느라 10�
 cd path-to-isaaclab
 
 # Isaac Lab 레포를 clone
-git clone https://github.com/isaac-sim/IsaacLab.git --branch main
+git clone https://github.com/isaac-sim/IsaacLab.git --branch v2.3.1
 cd IsaacLab
 
 # Dependencies 설치
