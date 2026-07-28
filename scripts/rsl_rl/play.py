@@ -87,7 +87,6 @@ import os
 import time
 import torch
 
-import isaaclab.sim as sim_utils
 from rsl_rl.runners import OnPolicyRunner
 
 import isaaclab_tasks  # noqa: F401
@@ -108,20 +107,6 @@ _UPPER_BODY_JOINT_PATTERNS = (
     r".*_elbow_.*",
     r".*_wrist_.*",
 )
-
-# Ground colors per terrain for visual distinction during demos
-_TERRAIN_VISUAL_MATERIALS = {
-    "slope": sim_utils.PreviewSurfaceCfg(
-        diffuse_color=(0.25, 0.45, 0.25),
-        roughness=0.6,
-        metallic=0.0,
-    ),
-    "rough": sim_utils.PreviewSurfaceCfg(
-        diffuse_color=(0.4, 0.28, 0.18),
-        roughness=0.8,
-        metallic=0.0,
-    ),
-}
 
 
 def _get_published_pretrained_checkpoint(workflow: str, task_name: str) -> str | None:
@@ -167,13 +152,17 @@ def _apply_terrain_preset(env_cfg, task_name: str, terrain: str) -> None:
     env_cfg.scene.terrain.terrain_type = "generator"
     env_cfg.scene.terrain.terrain_generator = preset
     env_cfg.scene.terrain.max_init_terrain_level = preset.num_rows - 1
-    if terrain in _TERRAIN_VISUAL_MATERIALS:
-        env_cfg.scene.terrain.visual_material = _TERRAIN_VISUAL_MATERIALS[terrain]
-    # Pull camera back so the varied field is visible; keep mouse orbit free.
-    env_cfg.viewer.eye = (22.0, 22.0, 14.0)
-    env_cfg.viewer.lookat = (0.0, 0.0, 0.0)
+    # Leave visual_material unset so color_scheme="height" vertex colors show.
+    env_cfg.scene.terrain.visual_material = None
+    # Lower camera so hills/bumps read in silhouette, not only top-down.
+    env_cfg.viewer.eye = (16.0, 16.0, 8.0)
+    env_cfg.viewer.lookat = (0.0, 0.0, 0.5)
     env_cfg.viewer.origin_type = "world"
-    print(f"[INFO] Using terrain preset: {terrain} ({preset.num_rows}x{preset.num_cols} tiles, mixed difficulty)")
+    print(
+        f"[INFO] Using terrain preset: {terrain} "
+        f"({preset.num_rows}x{preset.num_cols} tiles of {preset.size[0]:.1f}m, "
+        f"color_scheme={preset.color_scheme})"
+    )
 
 
 def _configure_push_robots(env_cfg, enable: bool) -> None:
@@ -183,16 +172,15 @@ def _configure_push_robots(env_cfg, enable: bool) -> None:
             print("[WARN] Env cfg has no push_robot event; --push_robots ignored.")
         return
     if enable:
-        # Stronger / more frequent pushes so redundancy recovery is easy to see in class
+        # Milder pushes: recovery is visible, but less near-fall wipeouts in class demos.
         env_cfg.events.push_robot.func = mdp_events.push_by_setting_velocity_vis
         env_cfg.events.push_robot.interval_range_s = (2.0, 3.5)
         env_cfg.events.push_robot.params = {
-            # Near-fall but usually recoverable for the trained whole-body policy.
-            "velocity_range": {"x": (-1.5, 1.5), "y": (-1.5, 1.5)},
+            "velocity_range": {"x": (-1.0, 1.0), "y": (-1.0, 1.0)},
             "vis_duration_s": 2.0,
-            "min_horizontal_speed": 1.2,
+            "min_horizontal_speed": 0.55,
         }
-        print("[INFO] Push robots enabled (interval 2–3.5 s, |v_xy| ≥ 1.2 m/s, red arrow ~2 s).")
+        print("[INFO] Push robots enabled (interval 3–5 s, |v_xy| ≥ 0.55 m/s, red arrow ~2 s).")
     else:
         env_cfg.events.push_robot = None
         print("[INFO] Push robots disabled.")
