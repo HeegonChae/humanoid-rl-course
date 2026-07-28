@@ -36,8 +36,9 @@ COBBLESTONE_ROAD_CFG = terrain_gen.TerrainGeneratorCfg(
     },
 )
 
-# Play-only terrain presets: fill the play field with varied slope / roughness.
-# Small border + many tiles so the whole visible ground is non-flat, with mixed difficulty.
+# Play-only terrain presets: visible non-flat ground, but mild enough that a
+# flat-trained whole-body policy can still show robustness (occasional slips OK).
+# Small border + many tiles so the whole visible ground is non-flat.
 SLOPE_PLAY_TERRAIN_CFG = terrain_gen.TerrainGeneratorCfg(
     size=(10.0, 10.0),
     border_width=2.0,
@@ -46,26 +47,27 @@ SLOPE_PLAY_TERRAIN_CFG = terrain_gen.TerrainGeneratorCfg(
     horizontal_scale=0.1,
     vertical_scale=0.005,
     slope_threshold=0.75,
-    difficulty_range=(0.0, 1.0),
+    difficulty_range=(0.0, 0.65),  # skip the hardest difficulty samples
     use_cache=False,
-    curriculum=False,  # random difficulty per tile → mild vs steep patches
+    curriculum=False,  # random difficulty per tile → mild vs moderate patches
     sub_terrains={
+        "flat": terrain_gen.MeshPlaneTerrainCfg(proportion=0.15),
         "slope_mild": terrain_gen.HfPyramidSlopedTerrainCfg(
-            proportion=0.35,
-            slope_range=(0.05, 0.22),
+            proportion=0.5,
+            slope_range=(0.04, 0.14),  # ~2–8 deg
+            platform_width=3.0,
+            border_width=0.25,
+        ),
+        "slope_mod": terrain_gen.HfPyramidSlopedTerrainCfg(
+            proportion=0.2,
+            slope_range=(0.1, 0.22),  # ~6–12 deg
             platform_width=2.5,
             border_width=0.25,
         ),
-        "slope_steep": terrain_gen.HfPyramidSlopedTerrainCfg(
-            proportion=0.35,
-            slope_range=(0.2, 0.5),
-            platform_width=2.0,
-            border_width=0.25,
-        ),
         "slope_inv": terrain_gen.HfInvertedPyramidSlopedTerrainCfg(
-            proportion=0.3,
-            slope_range=(0.1, 0.45),
-            platform_width=2.0,
+            proportion=0.15,
+            slope_range=(0.06, 0.18),
+            platform_width=2.5,
             border_width=0.25,
         ),
     },
@@ -79,33 +81,24 @@ ROUGH_PLAY_TERRAIN_CFG = terrain_gen.TerrainGeneratorCfg(
     horizontal_scale=0.1,
     vertical_scale=0.005,
     slope_threshold=0.75,
-    difficulty_range=(0.0, 1.0),
+    difficulty_range=(0.0, 0.45),  # keep only easy–mid samples
     use_cache=False,
-    curriculum=False,  # random difficulty per tile → mild vs bumpy patches
+    curriculum=False,  # random difficulty per tile → mostly gentle undulation
     sub_terrains={
+        "flat": terrain_gen.MeshPlaneTerrainCfg(proportion=0.3),
         "rough_mild": terrain_gen.HfRandomUniformTerrainCfg(
-            proportion=0.35,
-            noise_range=(0.01, 0.04),
-            noise_step=0.01,
+            proportion=0.55,
+            noise_range=(0.003, 0.015),  # ~0.3–1.5 cm
+            noise_step=0.005,
+            downsampled_scale=1.2,  # ~1.2 m between height samples → broad rolls
             border_width=0.25,
         ),
         "rough_med": terrain_gen.HfRandomUniformTerrainCfg(
-            proportion=0.35,
-            noise_range=(0.03, 0.09),
-            noise_step=0.015,
+            proportion=0.15,
+            noise_range=(0.01, 0.025),  # ~1–2.5 cm
+            noise_step=0.005,
+            downsampled_scale=1.0,  # ~1 m spacing, still foot-friendly
             border_width=0.25,
-        ),
-        "rough_heavy": terrain_gen.HfRandomUniformTerrainCfg(
-            proportion=0.2,
-            noise_range=(0.06, 0.14),
-            noise_step=0.02,
-            border_width=0.25,
-        ),
-        "boxes": terrain_gen.MeshRandomGridTerrainCfg(
-            proportion=0.1,
-            grid_width=0.45,
-            grid_height_range=(0.03, 0.12),
-            platform_width=2.0,
         ),
     },
 )
