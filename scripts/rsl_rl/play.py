@@ -94,7 +94,6 @@ import isaaclab_tasks  # noqa: F401
 from isaaclab.envs import DirectMARLEnv, multi_agent_to_single_agent
 from isaaclab.utils.assets import retrieve_file_path
 from isaaclab.utils.dict import print_dict
-from isaaclab.utils.pretrained_checkpoint import get_published_pretrained_checkpoint
 from isaaclab_rl.rsl_rl import RslRlOnPolicyRunnerCfg, RslRlVecEnvWrapper, export_policy_as_jit, export_policy_as_onnx
 from isaaclab_tasks.utils import get_checkpoint_path
 
@@ -123,6 +122,22 @@ _TERRAIN_VISUAL_MATERIALS = {
         metallic=0.0,
     ),
 }
+
+
+def _get_published_pretrained_checkpoint(workflow: str, task_name: str) -> str | None:
+    """Resolve pretrained checkpoint path across Isaac Lab versions."""
+    for module in ("isaaclab.utils.pretrained_checkpoint", "isaaclab_rl.utils.pretrained_checkpoint"):
+        try:
+            pretrained_mod = importlib.import_module(module)
+        except ModuleNotFoundError:
+            continue
+        return pretrained_mod.get_published_pretrained_checkpoint(workflow, task_name)
+
+    print(
+        "[ERROR] Pretrained checkpoint support is unavailable in this Isaac Lab install. "
+        "Use the bundled checkpoint under logs/ (omit --use_pretrained_checkpoint)."
+    )
+    return None
 
 
 def _apply_terrain_preset(env_cfg, task_name: str, terrain: str) -> None:
@@ -236,7 +251,7 @@ def main():
     log_root_path = os.path.abspath(log_root_path)
     print(f"[INFO] Loading experiment from directory: {log_root_path}")
     if args_cli.use_pretrained_checkpoint:
-        resume_path = get_published_pretrained_checkpoint("rsl_rl", args_cli.task)
+        resume_path = _get_published_pretrained_checkpoint("rsl_rl", args_cli.task)
         if not resume_path:
             print("[INFO] Unfortunately a pre-trained checkpoint is currently unavailable for this task.")
             return
