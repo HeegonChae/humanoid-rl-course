@@ -10,6 +10,33 @@
 
 
 ## Installation
+
+> **⚠️ 이 fork의 Installation 섹션은 아래 PC 환경 기준으로 수정되었습니다.**
+> 원본 절차와 달라진 부분은 각 단계에 `[내 PC]` 표시로 적어 두었다.
+>
+> | 항목 | 내 PC | 비고 |
+> |------|-------|------|
+> | OS | Ubuntu 22.04.5 (x86_64) | Isaac Sim 5.1 지원 OS |
+> | GPU | RTX 5070 Laptop, VRAM 8GB, driver 580 | Blackwell 세대 → CUDA 12.8(cu128) 필수 |
+> | RAM | 30GB | 충분 |
+> | 디스크 | 여유 약 78GB | Isaac Sim + Isaac Lab + conda로 25~30GB 소모, 사전 정리 권장 |
+> | 레포 위치 | `~/rl_ws/src/humanoid-rl-course` | origin = 내 fork, upstream = 원본 |
+> | Isaac Lab 위치 | `~/rl_ws/IsaacLab` | 레포 외부 (2단계에서 설치) |
+
+### 0. 사전 준비 `[내 PC]`
+
+원본 README는 conda와 git-lfs가 이미 있다고 가정하지만 내 PC에는 둘 다 없었다. 먼저 설치한다.
+```bash
+# Miniconda 설치 (설치 후 셸 재시작 필요)
+wget https://repo.anaconda.com/miniconda/Miniconda3-latest-Linux-x86_64.sh -O ~/miniconda.sh
+bash ~/miniconda.sh -b -p ~/miniconda3
+~/miniconda3/bin/conda init bash
+# 셸을 재시작한 뒤 `conda --version`으로 확인
+
+# git-lfs 설치 (USD 모델·체크포인트가 LFS로 관리됨)
+sudo apt install git-lfs
+```
+
 ### 1. Isaac Sim 설치
 
 아래 명령어를 차례대로 실행한다.
@@ -25,6 +52,7 @@ pip install --upgrade pip
 pip install "isaacsim[all,extscache]==5.1.0" --extra-index-url https://pypi.nvidia.com
 
 # CUDA-enabled PyTorch 설치 (Linux x86_64)
+# [내 PC] RTX 5070(Blackwell)은 CUDA 12.8 이상이 필수이므로 cu128 버전을 그대로 쓴다. 바꾸지 말 것.
 pip install -U torch==2.7.0 torchvision==0.22.0 --index-url https://download.pytorch.org/whl/cu128
 
 # 정상적으로 설치되었는지 확인
@@ -45,13 +73,15 @@ Isaac Sim을 처음 구동할 경우 의존 extension들을 받아오느라 10�
 아래 명령어를 차례대로 실행한다.
 ```bash
 # 설치를 원하는 경로로 이동 (본 레포 외부에 둘 것)
-cd path-to-isaaclab
+# [내 PC] ~/rl_ws/IsaacLab 에 설치한다 (3단계의 ISAACLAB_PATH와 맞춰야 함)
+cd ~/rl_ws
 
 # Isaac Lab 레포를 clone
 git clone https://github.com/isaac-sim/IsaacLab.git --branch v2.3.1
 cd IsaacLab
 
 # Dependencies 설치
+# [내 PC] cmake, build-essential은 이미 설치되어 있어 생략 가능
 sudo apt install cmake build-essential
 
 # Extensions 설치 (rl_games, rsl_rl, sb3, skrl, robomimic 포함)
@@ -67,13 +97,22 @@ sudo apt install cmake build-essential
 아래 명령어를 차례대로 실행한다.
 ```bash
 # 본 실습 레포의 경로로 이동 (LFS로 USD·체크포인트 포함)
+# [내 PC] 레포는 이미 ~/rl_ws/src/humanoid-rl-course 에 있으므로 clone은 생략하고 LFS 자산만 받는다.
+#         새로 받아야 한다면 원본 대신 내 fork(HeegonChae)를 clone한다.
 git lfs install
-git clone https://github.com/taek-l/humanoid-rl-course.git
-cd humanoid-rl-course
-git lfs pull
+# git clone https://github.com/HeegonChae/humanoid-rl-course.git   # 새로 받을 때만
+cd ~/rl_ws/src/humanoid-rl-course
+git lfs pull   # USD 모델과 model_*.pt가 129바이트 포인터 파일이면 아직 안 받아진 것
 
 # 가상환경 설정
 conda activate env_humanoid_rl
+
+# [내 PC] 아래 두 줄이 없으면 unitree_rl_lab.sh -i 가 실패한다.
+#   - 스크립트가 $ISAACLAB_PATH 값을 conda activate.d/setenv.sh 에 기록하는데,
+#     2단계의 `isaaclab.sh --install` 은 이 디렉토리를 만들어 주지 않는다 (`--conda` 옵션만 만듦).
+export ISAACLAB_PATH=~/rl_ws/IsaacLab
+mkdir -p $CONDA_PREFIX/etc/conda/activate.d
+
 ./unitree_rl_lab.sh -i
 
 # Shell을 재시작하여 설정을 완료
@@ -110,6 +149,12 @@ conda activate env_humanoid_rl
 ```bash
 ./unitree_rl_lab.sh -p --checkpoint /path/to/model_XXXX.pt --num_envs 100 --mask_upper_body
 ```
+
+> `[내 PC]` VRAM이 8GB라 train 기본 환경 수(수천 개)로는 OOM이 날 수 있다.
+> 처음에는 `--num_envs 1024` 정도로 낮춰 시작하고, 메모리에 여유가 있으면 올린다.
+> ```bash
+> ./unitree_rl_lab.sh -t --task Unitree-G1-29dof-Velocity --num_envs 1024
+> ```
 
 실습 시간 단축용 짧은 학습 예시:
 
