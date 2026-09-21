@@ -144,19 +144,39 @@ ROS2 값으로 남아 Isaac Sim과 충돌한다. **학습·play를 실행하는 
 conda activate env_humanoid_rl
 unset PYTHONPATH LD_LIBRARY_PATH
 
+# Isaac Sim 내장 ROS2 Humble 라이브러리 사용 (ROS2 Bridge 확장 기동용)
+export ROS_DISTRO=humble
+export RMW_IMPLEMENTATION=rmw_fastrtps_cpp
+export LD_LIBRARY_PATH=$CONDA_PREFIX/lib/python3.11/site-packages/isaacsim/exts/isaacsim.ros2.bridge/humble/lib
+
 # 이제 학습 / play 명령 실행
 ./unitree_rl_lab.sh -l
 ```
 
 매번 치기 번거로우면 `~/.bashrc` 끝에 아래 함수를 추가하고 `env_humanoid_rl`만 치면 된다.
 ```bash
-# RL(Isaac Sim) 작업용 셸 전환: ROS2 환경변수를 걷어내고 conda 환경을 켠다
 env_humanoid_rl() {
     conda activate env_humanoid_rl
+    # ROS2(시스템 Python 3.10)와 CUDA13 경로를 걷어낸다
     unset PYTHONPATH LD_LIBRARY_PATH
+    # Isaac Sim 내장 ROS2 Humble 라이브러리 사용 (시스템 ROS2 노드와는 DDS로 통신)
+    export ROS_DISTRO=humble
+    export RMW_IMPLEMENTATION=rmw_fastrtps_cpp
+    export LD_LIBRARY_PATH=$CONDA_PREFIX/lib/python3.11/site-packages/isaacsim/exts/isaacsim.ros2.bridge/humble/lib
     cd ~/rl_ws/src/humanoid-rl-course
 }
 ```
+
+**ROS2 Bridge를 시스템 ROS2가 아닌 내장 라이브러리로 켜는 이유**
+
+시스템 ROS2 Humble은 Python 3.10에 묶여 있어 conda 환경(3.11) 안의 Isaac Sim에서 직접 쓰면 rclpy가 깨진다.
+NVIDIA 권장 구성은 Isaac Sim 쪽은 확장에 내장된 Humble 라이브러리로 돌리고, 별도 터미널의 ROS2 노드는
+시스템 Humble로 돌린 뒤 둘이 DDS로 통신하는 것이다. 양쪽 모두 `rmw_fastrtps_cpp`를 쓰고 `ROS_DOMAIN_ID`를
+`.bashrc`에서 공유하므로 추가 설정 없이 토픽이 보인다.
+
+| 위 export를 빼면 | 위 export를 넣으면 |
+|------------------|--------------------|
+| `RMW implementation not installed` 오류와 함께 ROS2 Bridge 확장만 꺼짐 (RL 실습에는 영향 없음) | Bridge 정상 기동, 다른 터미널의 `ros2 topic list`에 Isaac Sim 토픽 표시 |
 
 > 반대로 ROS2 작업 터미널에서는 `conda activate`를 하지 않으면 된다. `(base)` 자동 활성화를 껐으므로
 > 새 터미널은 기본적으로 ROS2용 시스템 Python 상태다.
