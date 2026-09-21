@@ -21,7 +21,7 @@
 > | RAM | 30GB | 충분 |
 > | 디스크 | 여유 약 78GB | Isaac Sim + Isaac Lab + conda로 25~30GB 소모, 사전 정리 권장 |
 > | 레포 위치 | `~/rl_ws/src/humanoid-rl-course` | origin = 내 fork, upstream = 원본 |
-> | Isaac Lab 위치 | `~/rl_ws/IsaacLab` | 레포 외부 (2단계에서 설치) |
+> | Isaac Lab 위치 | `~/rl_ws/src/IsaacLab` | 레포 외부 (2단계에서 설치) |
 > | 공존 환경 | ROS2 Humble (시스템 Python 3.10) | conda `(base)` 자동 활성화 끔, RL 셸은 4단계 절차로 분리 |
 
 ### 0. 사전 준비 `[내 PC]`
@@ -79,8 +79,8 @@ Isaac Sim을 처음 구동할 경우 의존 extension들을 받아오느라 10�
 아래 명령어를 차례대로 실행한다.
 ```bash
 # 설치를 원하는 경로로 이동 (본 레포 외부에 둘 것)
-# [내 PC] ~/rl_ws/IsaacLab 에 설치한다 (3단계의 ISAACLAB_PATH와 맞춰야 함)
-cd ~/rl_ws
+# [내 PC] ~/rl_ws/src/IsaacLab 에 설치한다 (3단계의 ISAACLAB_PATH와 맞춰야 함)
+cd ~/rl_ws/src
 
 # Isaac Lab 레포를 clone
 git clone https://github.com/isaac-sim/IsaacLab.git --branch v2.3.1
@@ -117,7 +117,7 @@ unset PYTHONPATH LD_LIBRARY_PATH   # [내 PC] 이유는 4단계 참고
 # [내 PC] 아래 두 줄이 없으면 unitree_rl_lab.sh -i 가 실패한다.
 #   - 스크립트가 $ISAACLAB_PATH 값을 conda activate.d/setenv.sh 에 기록하는데,
 #     2단계의 `isaaclab.sh --install` 은 이 디렉토리를 만들어 주지 않는다 (`--conda` 옵션만 만듦).
-export ISAACLAB_PATH=~/rl_ws/IsaacLab
+export ISAACLAB_PATH=~/rl_ws/src/IsaacLab
 mkdir -p $CONDA_PREFIX/etc/conda/activate.d
 
 ./unitree_rl_lab.sh -i
