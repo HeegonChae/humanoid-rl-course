@@ -76,3 +76,8 @@ datasets
 
 # Mimic
 *.npz
+
+# AI 에이전트 작업내역 
+.bkit/
+.omc/
+.omo/
