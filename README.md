@@ -22,6 +22,7 @@
 > | 디스크 | 여유 약 78GB | Isaac Sim + Isaac Lab + conda로 25~30GB 소모, 사전 정리 권장 |
 > | 레포 위치 | `~/rl_ws/src/humanoid-rl-course` | origin = 내 fork, upstream = 원본 |
 > | Isaac Lab 위치 | `~/rl_ws/IsaacLab` | 레포 외부 (2단계에서 설치) |
+> | 공존 환경 | ROS2 Humble (시스템 Python 3.10) | conda `(base)` 자동 활성화 끔, RL 셸은 4단계 절차로 분리 |
 
 ### 0. 사전 준비 `[내 PC]`
 
@@ -32,6 +33,11 @@ wget https://repo.anaconda.com/miniconda/Miniconda3-latest-Linux-x86_64.sh -O ~/
 bash ~/miniconda.sh -b -p ~/miniconda3
 ~/miniconda3/bin/conda init bash
 # 셸을 재시작한 뒤 `conda --version`으로 확인
+
+# [내 PC] 새 터미널마다 (base)가 자동 활성화되면 python3가 miniconda 것으로 바뀌어
+#         ROS2 Humble(시스템 Python 3.10)의 ros2/rclpy/colcon이 깨진다. 반드시 끈다.
+conda config --set auto_activate false
+# 이후 새 터미널의 프롬프트에 (base)가 없고, `which python3`가 /usr/bin/python3이면 정상
 
 # git-lfs 설치 (USD 모델·체크포인트가 LFS로 관리됨)
 sudo apt install git-lfs
@@ -106,6 +112,7 @@ git lfs pull   # USD 모델과 model_*.pt가 129바이트 포인터 파일이면
 
 # 가상환경 설정
 conda activate env_humanoid_rl
+unset PYTHONPATH LD_LIBRARY_PATH   # [내 PC] 이유는 4단계 참고
 
 # [내 PC] 아래 두 줄이 없으면 unitree_rl_lab.sh -i 가 실패한다.
 #   - 스크립트가 $ISAACLAB_PATH 값을 conda activate.d/setenv.sh 에 기록하는데,
@@ -121,6 +128,38 @@ mkdir -p $CONDA_PREFIX/etc/conda/activate.d
 ./unitree_rl_lab.sh -l
 ```
 설정 후 Task 목록이 정상 출력됨을 확인한다.
+
+### 4. RL 작업 셸 여는 법 `[내 PC]`
+
+`.bashrc`가 매 터미널에서 ROS2 Humble을 source하기 때문에, conda 환경을 켜도 아래 두 변수가
+ROS2 값으로 남아 Isaac Sim과 충돌한다. **학습·play를 실행하는 터미널에서는 매번 이 순서로 연다.**
+
+| 변수 | ROS2가 넣는 값 | 문제 |
+|------|----------------|------|
+| `PYTHONPATH` | `/opt/ros/humble/.../python3.10/site-packages` 등 | Python 3.11 환경이 3.10용 패키지를 먼저 import함 |
+| `LD_LIBRARY_PATH` | `/usr/local/cuda-13.0/lib64` (`.bashrc` CUDA 설정) | torch 2.7(cu128)이 CUDA 13 라이브러리를 잡아 버전 불일치 가능 |
+
+```bash
+# 새 터미널을 연 뒤
+conda activate env_humanoid_rl
+unset PYTHONPATH LD_LIBRARY_PATH
+
+# 이제 학습 / play 명령 실행
+./unitree_rl_lab.sh -l
+```
+
+매번 치기 번거로우면 `~/.bashrc` 끝에 아래 함수를 추가하고 `rl`만 치면 된다.
+```bash
+# RL(Isaac Sim) 작업용 셸 전환: ROS2 환경변수를 걷어내고 conda 환경을 켠다
+rl() {
+    conda activate env_humanoid_rl
+    unset PYTHONPATH LD_LIBRARY_PATH
+    cd ~/rl_ws/src/humanoid-rl-course
+}
+```
+
+> 반대로 ROS2 작업 터미널에서는 `conda activate`를 하지 않으면 된다. `(base)` 자동 활성화를 껐으므로
+> 새 터미널은 기본적으로 ROS2용 시스템 Python 상태다.
 
 ## Course Labs (G1 29DoF)
 
