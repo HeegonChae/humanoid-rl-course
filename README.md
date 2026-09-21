@@ -148,10 +148,10 @@ unset PYTHONPATH LD_LIBRARY_PATH
 ./unitree_rl_lab.sh -l
 ```
 
-매번 치기 번거로우면 `~/.bashrc` 끝에 아래 함수를 추가하고 `rl`만 치면 된다.
+매번 치기 번거로우면 `~/.bashrc` 끝에 아래 함수를 추가하고 `env_humanoid_rl`만 치면 된다.
 ```bash
 # RL(Isaac Sim) 작업용 셸 전환: ROS2 환경변수를 걷어내고 conda 환경을 켠다
-rl() {
+env_humanoid_rl() {
     conda activate env_humanoid_rl
     unset PYTHONPATH LD_LIBRARY_PATH
     cd ~/rl_ws/src/humanoid-rl-course
