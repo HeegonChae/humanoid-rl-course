@@ -129,20 +129,45 @@ mkdir -p $CONDA_PREFIX/etc/conda/activate.d
 
 ## 4. 학습 돌리기 (SSH, 화면 없이)
 
+먼저 **20번만 돌리는 시험**으로 학습이 시작되는지, 메모리가 얼마나 드는지 본다.
+**`--max_iterations`를 빼면 기본값인 50000번을 돌려서 몇 시간에서 하루가 걸린다.** 시험할 때는 아래 명령을 그대로 쓴다.
+
 ```bash
 ssh higony_home
 tmux new -s rl
 conda activate env_humanoid_rl
 cd ~/rl_ws/src/humanoid-rl-course
 
-# 처음에는 환경 수를 낮게 시작해서 GPU 메모리 여유를 본다
-./unitree_rl_lab.sh -t --task Unitree-G1-29dof-Velocity --num_envs 1024
+# 학습 전 점검: 아래 두 명령에 아무것도 나오지 않아야 한다.
+# (끝나지 않는 시험 스크립트 create_empty.py가 남아 있으면 GPU와 CPU를 나눠 써서 학습이 느려진다)
+pgrep -af "create_empty|isaaclab.sh"
+nvidia-smi --query-compute-apps=pid,used_memory --format=csv,noheader
+
+# 시험 학습 (20번)
+./unitree_rl_lab.sh -t --task Unitree-G1-29dof-Velocity --num_envs 1024 --max_iterations 20 2>&1 | tee ~/train_test.log
+```
+
+끝나면 오류와 마지막 반복 번호를 확인한다.
+
+```bash
+grep -n -E "Learning iteration|Traceback|Error" ~/train_test.log | tail -8
+```
+
+`Learning iteration 19/20`까지 올라가고 `Traceback`이 없으면 정상이다.
+이 PC에서 확인한 값(2026-12-09, `--num_envs 1024`, 다른 프로세스 없음)은 반복 1회 약 0.95초, 20번 전체 약 20초, 초당 약 25,900 스텝이다.
+
+시험이 통과하면 `--max_iterations`를 정해서 본 학습을 돌린다.
+
+```bash
+# 실습용으로 줄인 학습 (2000번)
+./unitree_rl_lab.sh -t --task Unitree-G1-29dof-Velocity --num_envs 1024 --max_iterations 2000
 ```
 
 - `-t`(학습)는 스크립트 안에서 `--headless`를 자동으로 붙인다. 따로 쓰지 않아도 된다.
-- **`--num_envs`**: 노트북 8GB에서는 1024로 시작하라고 되어 있다. 이 PC는 16GB지만 적정값은 검증하지 않았다. 다른 창에서 `nvidia-smi`로 메모리 사용량을 보면서 올린다.
-- 짧게 시험하려면 `--max_iterations 2000`을 붙인다.
-- 학습 기록은 `logs/rsl_rl/<experiment_name>/` 아래에 저장된다.
+- **`--max_iterations`**: 시험은 20, 실습용은 2000(`README.md` 권장값), 생략하면 50000이다. 50000번은 반복 1회 약 0.95초로 계산하면 약 13시간이다. 다른 프로세스가 CPU를 쓰면 더 걸린다(그런 상태에서 ETA 20시간 57분이 표시된 적이 있다).
+- **`--num_envs`**: 노트북 8GB에서는 1024로 시작하라고 되어 있다. 이 PC에서 1024개일 때 학습 중 GPU 메모리는 약 9.7GB / 16GB였다. 2048개는 넘칠 가능성이 있다(추정). 다른 창에서 `nvidia-smi`로 메모리 사용량을 보면서 올린다.
+- 학습 기록은 `logs/rsl_rl/unitree_g1_29dof_velocity/<날짜_시간>/` 아래에 실행할 때마다 새 폴더로 저장된다. 이 폴더들은 git이 추적하지 않는다(`git status`에 `??`로 표시).
+- play에서 `--checkpoint`를 생략하면 **가장 최근 폴더**의 모델을 고른다. 시험용 폴더가 쌓여 있으면 시험 모델이 선택되므로, `--checkpoint`로 기준 모델(`logs/rsl_rl/unitree_g1_29dof_velocity/2026-07-19_02-27-42/model_47500.pt`)을 지정하거나 시험용 폴더를 지운다.
 
 학습 그래프 보기(TensorBoard):
 
