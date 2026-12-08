@@ -17,7 +17,7 @@
 | conda, git-lfs, cmake, gcc | 처음엔 conda, git-lfs 없음 | **모두 없음** (git, tmux는 있음) |
 | 접속 | 직접 사용 | Tailscale + SSH (`ssh higony_home`) |
 | 화면 | 모니터 있음 | 원격이라 `--headless` 학습 위주 |
-| 레포 위치 | `~/rl_ws/src/humanoid-rl-course` | 같음 (https로 clone됨, `main` 브랜치) |
+| 레포 위치 | `~/rl_ws/src/humanoid-rl-course` | 같음 (https로 clone됨, `init/setup_isaac_sim` 브랜치로 전환) |
 
 > ROS2가 없으므로 `README.md`의 **4단계(RL 작업 셸)와 `conda config --set auto_activate false`는 필요 없다.**
 > 그 두 가지는 ROS2(Python 3.10)와 conda(Python 3.11)가 충돌하는 문제를 막으려는 장치였다.
@@ -28,7 +28,7 @@
 | 단계 | 상태 |
 |------|------|
 | Tailscale, SSH 서버, tmux | 완료 |
-| 레포 clone (`~/rl_ws/src/humanoid-rl-course`) | 완료 (`main`, commit `edf32ce`) |
+| 레포 clone (`~/rl_ws/src/humanoid-rl-course`) | 완료 (`init/setup_isaac_sim` 브랜치, commit `c4544c6`로 전환함) |
 | git-lfs, cmake, gcc 설치 | **할 일** |
 | Miniconda 설치 | **할 일** |
 | conda 환경 `env_humanoid_rl`, Isaac Sim 5.1.0, PyTorch | **할 일** |
@@ -125,7 +125,7 @@ mkdir -p $CONDA_PREFIX/etc/conda/activate.d
 ```
 
 - 집 PC의 레포는 **GitHub https 주소**로 받았다. 읽기는 되지만 집 PC에서 `git push`하려면 로그인 설정이 필요하다. 코드는 노트북에서 push하고 집 PC에서 `git pull`하는 방식이 간단하다.
-- 집 PC의 레포는 `main` 브랜치다. 노트북의 `README.md` 수정(`[내 PC]` 표시)은 `init/setup_isaac_sim` 브랜치에 있다.
+- 집 PC의 레포는 노트북과 같은 `init/setup_isaac_sim` 브랜치(commit `c4544c6`)로 전환했다. 이 브랜치의 `README.md`는 노트북 기준(`[내 PC]` 표시)이므로, 집 PC에서는 `README.md` 대신 이 문서를 따른다.
 
 ## 4. 학습 돌리기 (SSH, 화면 없이)
 
