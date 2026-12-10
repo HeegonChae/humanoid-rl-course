@@ -171,10 +171,32 @@ grep -n -E "Learning iteration|Traceback|Error" ~/train_test.log | tail -8
 
 학습 그래프 보기(TensorBoard):
 
+여기서 **“다른 tmux 창”은 새 터미널이 아니라, tmux 안에서 만든 별도의 작업 창(window)**을 뜻한다.
+터미널을 하나 더 열어도 `tmux attach -t rl`로 **같은 세션(작업 공간 묶음)**에 접속하면 화면과 입력을 공유한다.
+한쪽의 입력이나 창 전환이 다른 쪽에도 보이는 것은 정상이다.
+
+**방법 A — tmux 안에 새 창 만들기 (SSH가 끊겨도 TensorBoard 유지):**
+
+1. 학습이 실행 중인 tmux에서 **`Ctrl+B`를 누른 뒤 손을 떼고 `C` 키**를 누른다(Shift 없이 소문자 `c`). 새 창이 열려도 기존 창의 학습은 계속된다.
+2. 새 창에서 아래 명령으로 학습 때와 같은 conda 환경과 프로젝트 폴더를 선택한 뒤 TensorBoard를 실행한다.
+
 ```bash
-# 집 PC의 다른 tmux 창에서
+conda activate env_humanoid_rl
+cd ~/rl_ws/src/humanoid-rl-course
 tensorboard --logdir logs/rsl_rl --port 6006
 ```
+
+창 전환은 **`Ctrl+B` → `0`**, **`Ctrl+B` → `1`**로 한다(기본 설정 기준).
+같은 세션에 붙은 터미널은 창 전환도 함께 보일 수 있지만, 학습과 TensorBoard는 각 창에서 독립적으로 실행된다.
+학습 창에서 TensorBoard를 실행하려고 **`Ctrl+C`로 학습을 중단하지 않는다.**
+
+**방법 B — 두 터미널에서 서로 다른 화면 유지하기:**
+
+집 PC에 연결된 새 일반 터미널을 열고, **`tmux attach -t rl`을 하지 않은 상태에서** 위의 세 명령을 실행해도 된다.
+노트북의 일반 터미널이라면 먼저 `ssh higony_home`으로 접속한다.
+TensorBoard에는 tmux가 꼭 필요하지 않지만, 일반 SSH 터미널에서 실행하면 접속이 끊길 때 종료될 수 있다.
+
+> `logs/rsl_rl`은 **현재 폴더를 기준으로 찾는 경로(상대 경로)**이므로, 위의 `cd` 명령을 빠뜨리지 않는다.
 
 그다음 VS Code Remote-SSH의 **포트(Ports) 탭**에서 6006번을 전달하면 노트북 브라우저에서 `http://localhost:6006`으로 열린다.
 `tensorboard`가 없다는 오류가 나면 `pip install tensorboard`를 먼저 한다.
